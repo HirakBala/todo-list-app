@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FocusList — To‑Do</title>
+  <meta name="description" content="A fast, offline‑ready to‑do app with tags, priorities, and search." />
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <style>
+    :root{
+      --bg:#0f1115; --panel:#171923; --panel-2:#1f2230; --text:#e7e9ee; --muted:#aab2c8;
+      --accent:#6ee7ff; --accent-2:#9ae6b4; --danger:#ff6b6b; --warning:#ffd166;
+      --ok:#7dd3fc; --border:#2a2f45; --shadow:0 10px 30px rgba(0,0,0,.35);
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:linear-gradient(180deg, #0f1115 0%, #121520 100%); color:var(--text);
+      display:flex; align-items:stretch; justify-content:center;
+    }
+    .app{
+      width:100%; max-width:1100px; padding:24px; gap:20px; display:grid;
+      grid-template-columns: 320px 1fr;
+    }
+    @media (max-width: 840px){ .app{ grid-template-columns: 1fr; } }
+    header{
+      grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+      padding:18px 20px; background:var(--panel); border:1px solid var(--border);
+      border-radius:var(--radius); box-shadow:var(--shadow);
+    }
+    header .title{display:flex; gap:12px; align-items:center; font-weight:700; letter-spacing:.3px}
+    .badge{font-size:12px; color:#0c111b; background:var(--accent); padding:2px 8px; border-radius:999px}
+    header .actions{display:flex; gap:8px; align-items:center}
+    button, .btn{
+      background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+      padding:10px 14px; border-radius:12px; cursor:pointer; transition:.15s transform ease, .2s background ease;
+    }
+    button:hover{ transform:translateY(-1px); background:#24283a; }
+    .danger{ background: #2a0f16; border-color:#4b1d26; color:#ffcdd2; }
+    .ok{ background: #0d2330; border-color:#143649; color:#c5f1ff; }
+    .warning{ background:#2a220a; border-color:#3f3512; color:#ffe8a3; }
+    .muted{ background:#111320; color:var(--muted); }
+    .panel{
+      background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+      box-shadow:var(--shadow);
+    }
+    .sidebar{ padding:18px; display:flex; flex-direction:column; gap:16px; }
+    .search{ display:flex; gap:10px; }
+    input[type="text"], input[type="date"], select, textarea{
+      width:100%; padding:12px 14px; background:var(--panel-2); color:var(--text);
+      border:1px solid var(--border); border-radius:12px; outline:none;
+    }
+    .filters{ display:flex; flex-wrap:wrap; gap:8px; }
+    .filters .chip{ padding:8px 10px; border:1px solid var(--border); border-radius:999px; cursor:pointer; }
+    .filters .active{ background:#21253a; border-color:#2f3657; }
+    main{ padding:18px; display:flex; flex-direction:column; gap:16px; }
+    .task-form{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .task-form .row{ grid-column:1/-1; }
+    .task-list{ display:flex; flex-direction:column; gap:10px; }
+    .task{
+      display:grid; grid-template-columns: 28px 1fr auto; gap:12px; align-items:stretch;
+      padding:12px; border:1px solid var(--border); border-radius:14px; background:var(--panel-2);
+    }
+    .task:hover{ border-color:#3a4263; }
+    .task .left{ display:flex; align-items:flex-start; gap:10px; }
+    .task input[type="checkbox"]{ width:22px; height:22px; margin:3px 0 0 0; }
+    .task h4{ margin:0; }
+    .meta{ display:flex; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+    .tag{ padding:2px 8px; border:1px solid var(--border); border-radius:999px; }
+    .priority.low{ color:#b5f3c7; }
+    .priority.med{ color:#ffe29a; }
+    .priority.high{ color:#ffb3b3; }
+    .task .actions{ display:flex; gap:6px; }
+    .empty{ opacity:.7; text-align:center; padding:30px; border:1px dashed var(--border); border-radius:12px; }
+    footer{ grid-column:1/-1; text-align:center; color:var(--muted); font-size:12px; padding-bottom:10px; }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; border:1px solid var(--border); border-bottom-width:2px; padding:0 6px; border-radius:6px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="panel">
+      <div class="title">
+        <img src="icons/icon-192.png" alt="logo" width="28" height="28" style="border-radius:6px" />
+        <div>FocusList — To‑Do</div>
+        <span class="badge">PWA</span>
+      </div>
+      <div class="actions">
+        <button id="btn-export" class="ok" title="Export tasks to JSON"><span>Export</span></button>
+        <label class="btn muted" title="Import tasks from JSON">
+          <input id="file-import" type="file" accept="application/json" style="display:none" />
+          Import
+        </label>
+        <button id="btn-clear" class="danger" title="Delete all completed tasks">Clear Done</button>
+        <button id="btn-install" class="warning" title="Install app">Install</button>
+      </div>
+    </header>
+
+    <aside class="sidebar panel">
+      <div class="search">
+        <input id="q" type="text" placeholder="Search tasks (⌘/Ctrl+K)" aria-label="Search" />
+      </div>
+      <div class="filters">
+        <span class="chip active" data-filter="all">All</span>
+        <span class="chip" data-filter="open">Open</span>
+        <span class="chip" data-filter="today">Due Today</span>
+        <span class="chip" data-filter="overdue">Overdue</span>
+        <span class="chip" data-filter="done">Done</span>
+      </div>
+      <div>
+        <label for="sort">Sort</label>
+        <select id="sort">
+          <option value="created_desc">Newest</option>
+          <option value="created_asc">Oldest</option>
+          <option value="due_asc">Due (earliest)</option>
+          <option value="due_desc">Due (latest)</option>
+          <option value="priority_desc">Priority (high→low)</option>
+          <option value="priority_asc">Priority (low→high)</option>
+        </select>
+      </div>
+      <div>
+        <p style="color:var(--muted); font-size:12px; line-height:1.4">
+          Tips: Press <span class="kbd">N</span> to add, <span class="kbd">/</span> to focus search, <span class="kbd">E</span> to export.
+        </p>
+      </div>
+    </aside>
+
+    <main class="panel">
+      <form id="form" class="task-form" autocomplete="off">
+        <input id="title" type="text" placeholder="Task title *" required />
+        <select id="priority" title="Priority">
+          <option value="1">Low</option>
+          <option value="2" selected>Medium</option>
+          <option value="3">High</option>
+        </select>
+        <input id="due" type="date" title="Due date" />
+        <input id="tags" type="text" placeholder="Tags (comma separated)" />
+        <textarea id="notes" class="row" rows="3" placeholder="Notes (optional)"></textarea>
+        <button class="ok" type="submit">Add Task</button>
+      </form>
+
+      <section id="list" class="task-list" aria-live="polite"></section>
+      <div id="empty" class="empty" style="display:none">No tasks yet — add your first one above!</div>
+    </main>
+
+    <footer>Made with ❤️ by GPT — works offline, private by default (localStorage).</footer>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js');
+      });
+    }
+  </script>
+</body>
+</html>
